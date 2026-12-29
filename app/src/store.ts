@@ -295,7 +295,7 @@ export const actions = {
     setState((s) => ({ ...s, siteMemory: { ...s.siteMemory, [campKey]: { ...(s.siteMemory[campKey] ?? {}), [siteKey]: { w, h } } } }));
   },
   setHome(home: HomePlace | null) {
-    setState((s) => ({ ...s, home }));
+    setState((s) => ({ ...s, home: home ? { ...home, at: Date.now() } : null }));
   },
   /** 처음 상태로: 보유·위시·직접 추가 장비·배치·일정·집 위치 등을 모두 지움 (설정·공유 장비목록은 유지) */
   resetData() {

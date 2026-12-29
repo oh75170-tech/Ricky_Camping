@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { checkPasscode, MODELS } from '../ai';
+import { MODELS } from '../models';
 import { DEFAULT_SERVER } from '../config';
 import { actions, getState, useStore } from '../store';
 import { Modal } from './Modal';
@@ -55,6 +55,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
                   setCheck('확인 중…');
                   // 입력한 서버 주소로 확인하도록 잠시 반영
                   actions.setSettings({ serverUrl: d.serverUrl.trim() });
+                  const { checkPasscode } = await import('../ai'); // AI 모듈은 필요할 때만 불러옴
                   const r = await checkPasscode(d.passcode, d.searchCode);
                   if (r.result !== 'ok') {
                     setCheck(

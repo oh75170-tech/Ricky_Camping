@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { canLeave } from './nav';
+import { useUpdateAvailable } from './update';
 import { Home } from './pages/Home';
-import { Catalog } from './pages/Catalog';
-import { Planner } from './pages/Planner';
-import { Trips } from './pages/Trips';
+// 첫 화면을 빨리 띄우려고 각 화면은 필요할 때 불러옴 (배치: 캔버스, 일정: 지도)
+const Catalog = lazy(() => import('./pages/Catalog').then((m) => ({ default: m.Catalog })));
+const Planner = lazy(() => import('./pages/Planner').then((m) => ({ default: m.Planner })));
+const Trips = lazy(() => import('./pages/Trips').then((m) => ({ default: m.Trips })));
 import { joinRoom } from './sync';
 import { getState } from './store';
 import { IS_PREVIEW } from './env';
@@ -71,17 +73,39 @@ export default function App() {
   };
   const toHome = () => back({ page: 'home', tripId: null });
 
-  if (route.page === 'catalog') return <Catalog onBack={toHome} onPlan={() => go('planner')} />;
-  if (route.page === 'planner') return <Planner onBack={toHome} onOpenTrip={(id) => go('trips', id)} />;
+  const update = useUpdateAvailable();
+  const banner = update && (
+    <div className="update-banner">
+      새 버전이 나왔어요
+      <button
+        className="btn small"
+        onClick={() => {
+          // 저장 안 한 내용이 있으면 먼저 저장하도록
+          if (!canLeave()) return;
+          location.reload();
+        }}
+      >
+        새로고침
+      </button>
+    </div>
+  );
+  const wrap = (n: ReactNode) => (
+    <>
+      {banner}
+      <Suspense fallback={<div className="page-loading">불러오는 중…</div>}>{n}</Suspense>
+    </>
+  );
+  if (route.page === 'catalog') return wrap(<Catalog onBack={toHome} onPlan={() => go('planner')} />);
+  if (route.page === 'planner') return wrap(<Planner onBack={toHome} onOpenTrip={(id) => go('trips', id)} />);
   if (route.page === 'trips')
-    return (
+    return wrap(
       <Trips
         openId={route.tripId}
         onOpen={(id) => go('trips', id)}
         onCloseTrip={() => back({ page: 'trips', tripId: null })}
         onBack={toHome}
         onPlanner={() => go('planner')}
-      />
+      />,
     );
-  return <Home go={go} />;
+  return wrap(<Home go={go} />);
 }

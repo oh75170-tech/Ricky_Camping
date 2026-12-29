@@ -9,3 +9,21 @@ export function setLeaveGuard(fn: (() => boolean) | null) {
 export function canLeave(): boolean {
   return guard ? guard() : true;
 }
+
+// ───────── 열린 창(모달·사진 보기)을 뒤로가기로 닫기 ─────────
+const layers: (() => void)[] = [];
+/** 창이 열릴 때 등록, 닫힐 때 반환된 함수로 해제 */
+export function pushBackLayer(close: () => void) {
+  layers.push(close);
+  return () => {
+    const i = layers.lastIndexOf(close);
+    if (i >= 0) layers.splice(i, 1);
+  };
+}
+/** 가장 위의 창을 닫음 (닫을 창이 있었으면 true) */
+export function closeTopLayer(): boolean {
+  const close = layers[layers.length - 1];
+  if (!close) return false;
+  close();
+  return true;
+}

@@ -177,4 +177,6 @@ export interface HomePlace {
   label: string;
   lat: number;
   lng: number;
+  /** 정한 시각 (기기 간 동기화 때 최신 판단) */
+  at?: number;
 }

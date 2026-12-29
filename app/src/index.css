@@ -434,3 +434,7 @@ a.btn { text-decoration: none; }
 .home-settings { position: absolute; top: calc(14px + var(--safe-t)); right: 14px; color: var(--ink); width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: inline-flex; align-items: center; justify-content: center; }
 .gear-form label.sync-opt, label.sync-opt { flex-direction: row; display: flex; }
 .sync-opt input { flex: none; width: auto !important; }
+.page-loading { min-height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.update-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + var(--safe-b)); z-index: 3000; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.2); white-space: nowrap; }
+.update-banner .btn { background: #fff; color: var(--ink); border-color: #fff; }
+.scene.paused, .scene.paused * { animation-play-state: paused !important; }

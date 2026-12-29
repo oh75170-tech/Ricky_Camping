@@ -5,11 +5,7 @@ import { getState } from './store';
 import { serverUrl } from './config';
 import { IS_PREVIEW } from './env';
 
-export const MODELS = [
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5 (기본·정확)' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5 (빠름)' },
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (가장 저렴)' },
-];
+export { MODELS } from './models';
 
 export class NoKeyError extends Error {
   constructor(msg = '설정에서 AI 접속 코드(또는 API 키)를 먼저 입력해주세요.') {
