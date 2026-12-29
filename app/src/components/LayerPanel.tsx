@@ -1,5 +1,6 @@
 import { actions, useStore } from '../store';
 import type { LayerStyle } from '../types';
+import { NumInput } from './NumInput';
 
 const SLIDERS: { key: keyof LayerStyle; label: string }[] = [
   { key: 'ground', label: '그라운드시트' },
@@ -44,11 +45,11 @@ export function LayerPanel() {
       <div className="row">
         <label className="inline">
           가로
-          <input type="number" min={2} max={100} value={campsite.w} onChange={(e) => actions.setCampsite(Math.max(2, Number(e.target.value) || 2), campsite.h)} />m
+          <NumInput min={2} max={200} value={campsite.w} onChange={(v) => v && actions.setCampsite(v, campsite.h)} />m
         </label>
         <label className="inline">
           세로
-          <input type="number" min={2} max={100} value={campsite.h} onChange={(e) => actions.setCampsite(campsite.w, Math.max(2, Number(e.target.value) || 2))} />m
+          <NumInput min={2} max={200} value={campsite.h} onChange={(v) => v && actions.setCampsite(campsite.w, v)} />m
         </label>
       </div>
     </div>

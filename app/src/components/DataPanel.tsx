@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { actions, getState, useStore } from '../store';
 import { deletePhotos } from '../photos';
+import { resetHistory } from '../history';
 import { applyBackup, makeBackup, readBackup, type BackupFile, resolveConflict, syncNow, useCloudStatus } from '../cloud';
 import { downloadBlob } from '../share';
 import { getRestorePoint, previewTripMerge, restoreTrips, syncTripsNow, useTripSyncStatus } from '../tripsync';
@@ -32,7 +33,7 @@ export function DataPanel() {
           <b>내 기기끼리 동기화</b>
           <p className="muted small">
             같은 동기화 코드를 넣은 내 기기들끼리 자동으로 맞춰져요. 다른 사람에게는 보이지 않아요. 앱을 다시 깔거나 다른 기기에서도 같은 코드를 넣으면 그대로 불러옵니다.
-            {!passcode && ' (먼저 위에서 AI 접속 코드를 넣어주세요)'}
+            {!passcode && ' (먼저 [AI·코드] 탭에서 AI 접속 코드를 넣고 저장해주세요)'}
           </p>
           <div className="row">
             <input
@@ -258,6 +259,7 @@ export function DataPanel() {
             const photos = getState().trips.flatMap((t) => t.photos ?? []);
             if (photos.length) await deletePhotos(photos);
             actions.resetData();
+            resetHistory();
             setMsg('처음 상태로 초기화했어요.');
           }}
         >

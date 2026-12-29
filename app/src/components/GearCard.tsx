@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { actions, useStore } from '../store';
 import type { Gear } from '../types';
 import { Icon } from './Icon';
@@ -17,6 +18,7 @@ export function GearCard({
   onEdit?: (g: Gear) => void;
   onVerify?: (g: Gear) => void;
 }) {
+  const [more, setMore] = useState(false);
   const owned = useStore((s) => s.owned.includes(gear.id));
   const isShared = useStore((s) => !!gear.custom && s.sharedGear.some((g) => g.id === gear.id));
   const wish = useStore((s) => s.wish.includes(gear.id));
@@ -52,12 +54,17 @@ export function GearCard({
             <Icon name="edit" size={14} /> 수정
           </button>
         )}
-        {onVerify && (
+        {(onVerify || gear.source) && !more && (
+          <button className="chip" onClick={() => setMore(true)} aria-label="더보기" title="AI 확인·출처">
+            <Icon name="more" size={14} />
+          </button>
+        )}
+        {onVerify && more && (
           <button className="chip" onClick={() => onVerify(gear)}>
             <Icon name="search" size={14} /> AI 확인
           </button>
         )}
-        {gear.source && (
+        {gear.source && more && (
           <a className="chip" href={gear.source} target="_blank" rel="noreferrer">
             출처
           </a>

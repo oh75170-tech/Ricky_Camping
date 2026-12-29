@@ -3,6 +3,7 @@ import { BUILTIN_GEAR } from './data/gear';
 import { allGear, getState, setState, subscribeStore, uid, type AppState } from './store';
 import { serverUrl } from './config';
 import type { Gear, Placement, Site } from './types';
+import { resetHistory } from './history';
 
 /** 공동 편집 문서 (배치 관련 상태만 공유) */
 interface RoomDoc {
@@ -41,9 +42,11 @@ let retry = 0;
 let last: unknown[] = [];
 
 function buildDoc(s: AppState): RoomDoc {
-  const ids = new Set(s.placements.map((p) => p.gearId));
+  // 일정 배치를 수정 중이면 방에는 따로 둔 작업 배치만 보냄
+  const w = (s.editingTripId && s.workspaceStash) || s;
+  const ids = new Set(w.placements.map((p) => p.gearId));
   const gear = allGear(s).filter((g) => ids.has(g.id) && (!builtinIds.has(g.id) || s.overrides[g.id]));
-  return { sites: s.sites, placements: s.placements, campsite: s.campsite, gear };
+  return { sites: w.sites, placements: w.placements, campsite: w.campsite, gear };
 }
 
 function applyDoc(doc: RoomDoc | null) {
@@ -60,6 +63,20 @@ function applyDoc(doc: RoomDoc | null) {
         else customGear.push({ ...g, custom: true });
       }
     }
+    // 일정 배치를 수정하는 동안 온 변경은 따로 둔 작업 배치에만 반영 (일정 배치를 덮지 않게)
+    if (s.editingTripId && s.workspaceStash) {
+      const w = s.workspaceStash;
+      return {
+        ...s,
+        workspaceStash: {
+          sites: doc.sites?.length ? doc.sites : w.sites,
+          placements: doc.placements,
+          campsite: doc.campsite ? { ...w.campsite, ...doc.campsite, confirmed: true } : w.campsite,
+        },
+        customGear,
+        overrides,
+      };
+    }
     return {
       ...s,
       sites: doc.sites?.length ? doc.sites : s.sites,
@@ -70,13 +87,16 @@ function applyDoc(doc: RoomDoc | null) {
     };
   });
   const st = getState();
-  last = [st.sites, st.placements, st.campsite, st.customGear, st.overrides];
+  const work = (st.editingTripId && st.workspaceStash) || st;
+  last = [work.sites, work.placements, work.campsite, st.customGear, st.overrides];
+  if (!st.editingTripId) resetHistory(); // 다른 사람이 한 변경은 되돌리기 대상이 아님
   applying = false;
 }
 
 function onLocalChange() {
   if (applying || !ws || ws.readyState !== WebSocket.OPEN) return;
   const s = getState();
+  if (s.editingTripId) return; // 일정 배치 수정 내용은 방에 보내지 않음
   const cur = [s.sites, s.placements, s.campsite, s.customGear, s.overrides];
   if (cur.every((v, i) => v === last[i])) return;
   last = cur;

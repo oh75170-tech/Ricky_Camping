@@ -14,6 +14,7 @@ import { SaveTripModal } from '../components/SaveTripModal';
 import { endTripEdit, saveTripEdit, tripEditDirty } from '../trips';
 import { Modal } from '../components/Modal';
 import { setLeaveGuard } from '../nav';
+import { redo, trackHistory, undo, useHistoryFlags } from '../history';
 import { Icon } from '../components/Icon';
 import { getSyncStatus, useSyncStatus } from '../sync';
 import { actions, allBrands, allGear, getState, useStore } from '../store';
@@ -53,6 +54,22 @@ function suggestPosition(g: Gear, siteId: string, forceNewColumn: boolean) {
       }
     }
     if (maxRight === -Infinity) return { x: Math.round((1 + L / 2) * 10) / 10, y: Math.round(refY * 10) / 10 };
+    // 오른쪽에 놓으면 사이트 밖으로 나갈 때는 사이트 안 빈자리를 먼저 찾음
+    if (maxRight + 1.5 + L > s.campsite.w) {
+      const boxes = s.placements.flatMap((p) => {
+        const pg = gear.get(p.gearId);
+        if (!pg || !BIG.has(pg.category)) return [];
+        const a = (p.rot * Math.PI) / 180;
+        const c = Math.abs(Math.cos(a));
+        const n = Math.abs(Math.sin(a));
+        return [{ x: p.x, y: p.y, hw: (pg.l * c + pg.w * n) / 200, hh: (pg.l * n + pg.w * c) / 200 }];
+      });
+      const gap = 0.5;
+      for (let y = W / 2 + 0.5; y + W / 2 <= s.campsite.h; y += 0.5)
+        for (let x = L / 2 + 0.5; x + L / 2 <= s.campsite.w; x += 0.5)
+          if (boxes.every((b) => Math.abs(b.x - x) >= b.hw + L / 2 + gap || Math.abs(b.y - y) >= b.hh + W / 2 + gap))
+            return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+    }
     return { x: Math.round((maxRight + 1.5 + L / 2) * 10) / 10, y: Math.round(refY * 10) / 10 };
   }
   // 가구: 사이트의 첫 텐트 근처 (조금씩 흩어서)
@@ -109,17 +126,85 @@ export function Planner({ onBack, onOpenTrip }: { onBack: () => void; onOpenTrip
   const site = sites.find((s) => s.id === activeSite) ?? sites[0];
   const selPl = placements.find((p) => p.id === selected);
 
-  const placeGear = (g: Gear, siteId = site.id, newCol = false) => {
+  const hist = useHistoryFlags();
+  useEffect(() => trackHistory(), []);
+  const isPhone = () => window.innerWidth < 760;
+  // 짧은 알림 (되돌리기 버튼 포함)
+  const [toast, setToast] = useState<{ text: string; key: number; bottom: number } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(id);
+  }, [toast]);
+  // 폰에서는 아래 패널이나 선택 막대 바로 위에 표시
+  const say = (text: string, keepSheet = false) => {
+    const sheet = keepSheet ? document.querySelector<HTMLElement>('.side-panel')?.offsetHeight ?? 0 : 0;
+    setToast({ text, key: Date.now(), bottom: sheet ? sheet + 8 : isPhone() ? 112 : 70 });
+  };
+  const doUndo = () => {
+    undo();
+    setSelected(null);
+    setToast(null);
+  };
+  const removeSelected = (id: string) => {
+    actions.removePlacement(id);
+    setSelected(null);
+    say('장비를 뺐어요', isPhone() && !!tab);
+  };
+  const clearAll = () => {
+    const n = getState().placements.length;
+    if (!n) return;
+    actions.clearLayout();
+    setSelected(null);
+    say(`장비 ${n}개를 모두 뺐어요${getState().editingTripId ? ' (일정에는 아직 저장 안 됨)' : ''}`, isPhone() && !!tab);
+  };
+  const duplicate = (p: { gearId: string; siteId: string; x: number; y: number; rot: number }) =>
+    setSelected(actions.place(p.gearId, p.siteId, p.x + 0.5, p.y + 0.5, p.rot));
+
+  // 태블릿 키보드·PC 단축키: Delete, 방향키(10cm, Shift 1m), R 회전, Ctrl+D 복제, Ctrl+Z / Ctrl+Shift+Z
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.closest?.('input, textarea, select') || document.querySelector('.modal-back')) return;
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'y')) {
+        e.preventDefault();
+        if (k === 'y' || e.shiftKey) redo();
+        else doUndo();
+        return;
+      }
+      const p = getState().placements.find((x) => x.id === selected);
+      if (!p) return;
+      const step = e.shiftKey ? 1 : 0.1;
+      const r = (v: number) => Math.round(v * 10) / 10;
+      const move: Record<string, [number, number]> = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] };
+      if (move[k]) actions.movePlacement(p.id, { x: r(p.x + move[k][0]), y: r(p.y + move[k][1]) });
+      else if (k === 'delete' || k === 'backspace') removeSelected(p.id);
+      else if (k === 'r' && !e.ctrlKey && !e.metaKey) actions.movePlacement(p.id, { rot: (p.rot + (e.shiftKey ? 345 : 15)) % 360 });
+      else if (k === 'd' && (e.ctrlKey || e.metaKey)) duplicate(p);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [selected, tab]);
+
+  const placeGear = (g: Gear, siteId = site.id, newCol = false, keepOpen = false) => {
     const pos = suggestPosition(g, siteId, newCol);
     const id = actions.place(g.id, siteId, pos.x, pos.y, 0);
     setSelected(id);
-    if (window.innerWidth < 760) setTab(null); // 폰: 패널 닫고 캔버스 보이기
+    say(`${g.name} 놓았어요`, isPhone() && keepOpen);
+    if (!isPhone()) return;
+    if (!keepOpen) return setTab(null); // 폰: 패널 닫고 캔버스 보이기
+    // 폰에서 여러 개 고르는 중: 패널은 두고, 가려지지 않은 위쪽에 전체가 보이게
+    const sheet = document.querySelector<HTMLElement>('.side-panel')?.offsetHeight ?? 0;
+    setTimeout(() => canvasRef.current?.fit(sheet), 0);
   };
 
   const panel = () => {
     switch (tab) {
       case 'pick':
-        return <GearPicker onPick={(g) => placeGear(g)} />;
+        return <GearPicker onPick={(g) => placeGear(g, site.id, false, true)} />;
       case 'custom':
         return (
           <div className="panel-body">
@@ -192,7 +277,8 @@ export function Planner({ onBack, onOpenTrip }: { onBack: () => void; onOpenTrip
         <div className="trip-bar">
           <Icon name="calendar" size={16} />
           <span className="trip-bar-text">
-            <b>{editTrip.title || editTrip.place.name || '일정'}</b> 배치 수정 중 · {dirty ? '저장 안 됨' : savedFlash ? '✔ 저장했어요' : '저장된 상태'}
+            <b>{editTrip.title || editTrip.place.name || '일정'}</b>
+            <small>{dirty ? '저장 안 됨' : savedFlash ? '✔ 저장했어요' : '저장된 상태'}</small>
           </span>
           <button
             className="btn small"
@@ -206,7 +292,7 @@ export function Planner({ onBack, onOpenTrip }: { onBack: () => void; onOpenTrip
             일정에 저장
           </button>
           <button className="btn small ghost" onClick={back}>
-            수정 끝내기
+            끝내기
           </button>
         </div>
       )}
@@ -248,6 +334,23 @@ export function Planner({ onBack, onOpenTrip }: { onBack: () => void; onOpenTrip
               <Icon name="fit" />
             </button>
           </div>
+          <div className="edit-ctl">
+            <button onClick={doUndo} disabled={!hist.undo} aria-label="되돌리기" title="되돌리기 (Ctrl+Z)">
+              <Icon name="undo" />
+            </button>
+            <button onClick={() => (redo(), setSelected(null))} disabled={!hist.redo} aria-label="다시 하기" title="다시 하기 (Ctrl+Shift+Z)">
+              <Icon name="redo" />
+            </button>
+            <button onClick={clearAll} disabled={!placements.length} aria-label="모두 비우기" title="모두 비우기">
+              <Icon name="trash" />
+            </button>
+          </div>
+          {toast && (
+            <div className="toast" key={toast.key} role="status" style={{ bottom: toast.bottom }}>
+              <span>{toast.text}</span>
+              {hist.undo && <button onClick={doUndo}>되돌리기</button>}
+            </div>
+          )}
           {selPl && (
             <div className="sel-bar">
               <button onClick={() => actions.movePlacement(selPl.id, { rot: (selPl.rot - 15 + 360) % 360 })}><Icon name="rotl" size={15} /> 15°</button>
@@ -256,19 +359,13 @@ export function Planner({ onBack, onOpenTrip }: { onBack: () => void; onOpenTrip
               <button onClick={() => actions.reorder(selPl.id, 'front')}>앞으로</button>
               <button onClick={() => actions.reorder(selPl.id, 'back')}>뒤로</button>
               <button
-                onClick={() => {
-                  const id = actions.place(selPl.gearId, selPl.siteId, selPl.x + 0.5, selPl.y + 0.5, selPl.rot);
-                  setSelected(id);
-                }}
+                onClick={() => duplicate(selPl)}
               >
                 복제
               </button>
               <button
                 className="danger"
-                onClick={() => {
-                  actions.removePlacement(selPl.id);
-                  setSelected(null);
-                }}
+                onClick={() => removeSelected(selPl.id)}
               >
                 삭제
               </button>

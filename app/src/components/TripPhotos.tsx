@@ -35,7 +35,6 @@ export function PhotoViewer({ ids, start, onClose, onDelete }: { ids: string[]; 
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowRight') go(1);
       if (e.key === 'ArrowLeft') go(-1);
     };

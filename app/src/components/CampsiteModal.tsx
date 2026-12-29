@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { actions, useStore } from '../store';
 import { Modal } from './Modal';
+import { NumInput } from './NumInput';
 
 const PRESETS = [
   { w: 6, h: 8, label: '소형 6×8' },
@@ -45,11 +46,11 @@ export function CampsiteModal({ onClose }: { onClose: () => void }) {
         <div className="grid2">
           <label>
             가로 (m)
-            <input type="number" inputMode="decimal" min={2} max={200} step={0.5} value={w || ''} onChange={(e) => setW(Number(e.target.value))} />
+            <NumInput min={0} max={200} value={w || undefined} onChange={(v) => setW(v ?? 0)} />
           </label>
           <label>
             세로 (m)
-            <input type="number" inputMode="decimal" min={2} max={200} step={0.5} value={h || ''} onChange={(e) => setH(Number(e.target.value))} />
+            <NumInput min={0} max={200} value={h || undefined} onChange={(v) => setH(v ?? 0)} />
           </label>
         </div>
         <div className="form-actions">
@@ -62,7 +63,7 @@ export function CampsiteModal({ onClose }: { onClose: () => void }) {
               onClose();
             }}
           >
-            이 크기로 시작
+            이 크기로 하기
           </button>
         </div>
       </div>
