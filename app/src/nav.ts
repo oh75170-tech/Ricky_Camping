@@ -27,3 +27,7 @@ export function closeTopLayer(): boolean {
   close();
   return true;
 }
+// 키보드가 있는 기기: Esc 로 맨 위 창 닫기
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !e.isComposing && closeTopLayer()) e.stopImmediatePropagation();
+});

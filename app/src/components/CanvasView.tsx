@@ -7,7 +7,8 @@ import { actions, allGear, useStore } from '../store';
 Konva.hitOnDragEnabled = true;
 
 export interface CanvasHandle {
-  fit: () => void;
+  /** 전체 보기 (bottom: 아래 패널에 가린 높이 px) */
+  fit: (bottom?: number) => void;
   zoom: (f: number) => void;
   /** 캠핑장 전체를 PNG dataURL로 */
   snapshot: () => Promise<HTMLCanvasElement>;
@@ -62,8 +63,9 @@ export const CanvasView = forwardRef<CanvasHandle, Props>(function CanvasView({ 
     const b = bounds();
     const cw = (b.maxX - b.minX) * PX_PER_M;
     const ch = (b.maxY - b.minY) * PX_PER_M;
-    const s = Math.min(w / cw, h / ch);
-    const v = { s, x: (w - cw * s) / 2 - b.minX * PX_PER_M * s, y: (h - ch * s) / 2 - b.minY * PX_PER_M * s };
+    const top = 48; // 위쪽 되돌리기 버튼 줄에 가리지 않게
+    const s = Math.min(w / cw, (h - top) / ch);
+    const v = { s, x: (w - cw * s) / 2 - b.minX * PX_PER_M * s, y: top + (h - top - ch * s) / 2 - b.minY * PX_PER_M * s };
     setView(v);
     return v;
   };
@@ -87,7 +89,7 @@ export const CanvasView = forwardRef<CanvasHandle, Props>(function CanvasView({ 
   };
 
   useImperativeHandle(ref, () => ({
-    fit: () => fitTo(size.w, size.h),
+    fit: (bottom = 0) => fitTo(size.w, Math.max(120, size.h - bottom)),
     zoom: (f) => zoomAt(f, size.w / 2, size.h / 2),
     snapshot: async () => {
       const stage = stageRef.current!;
@@ -200,7 +202,7 @@ export const CanvasView = forwardRef<CanvasHandle, Props>(function CanvasView({ 
       lines.push(<Text key={`lx${x}`} x={x * PX_PER_M + 2 / view.s} y={-fs - 3 / view.s} text={`${x}m`} fontSize={fs} fill="#a0a0a0" listening={false} />);
     }
     for (let y = step; y <= campsite.h; y += step) {
-      lines.push(<Text key={`ly${y}`} x={-fs * 2.6} y={y * PX_PER_M - fs / 2} text={`${y}m`} fontSize={fs} fill="#a0a0a0" listening={false} />);
+      lines.push(<Text key={`ly${y}`} x={3 / view.s} y={y * PX_PER_M - fs - 1 / view.s} text={`${y}m`} fontSize={fs} fill="#a0a0a0" listening={false} />);
     }
     return lines;
     // eslint-disable-next-line react-hooks/exhaustive-deps

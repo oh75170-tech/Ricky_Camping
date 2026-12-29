@@ -48,10 +48,21 @@ export function Catalog({ onBack, onPlan }: { onBack: () => void; onPlan: () => 
   const ql = q.trim().toLowerCase();
   const searching = ql.length > 0;
   const list = useMemo(() => {
+    // 검색은 어느 탭에 있든 전체 장비에서 (띄어쓰기로 여러 단어)
+    if (searching) {
+      const words = ql.split(/\s+/);
+      return gear.filter((g) => {
+        const t = `${g.brand} ${g.name} ${g.model ?? ''}`.toLowerCase();
+        return words.every((w) => t.includes(w));
+      });
+    }
     if (brand === '__mine') return gear.filter((g) => owned.includes(g.id) || wish.includes(g.id));
-    if (searching) return gear.filter((g) => `${g.brand} ${g.name} ${g.model ?? ''}`.toLowerCase().includes(ql));
     return gear.filter((g) => g.brand === brand);
   }, [gear, brand, searching, ql, owned, wish]);
+
+  const [catFilter, setCat] = useState<string>('all');
+  const cats = CATEGORIES.filter((c) => list.some((g) => g.category === c.id));
+  const cat = cats.some((c) => c.id === catFilter) ? catFilter : 'all';
 
   const norm = (t: string) => t.toLowerCase().replace(/[\s()·\-_.]/g, '');
   const isDup = (g: Found) => gear.some((x) => norm(x.brand) === norm(g.brand) && norm(x.name) === norm(g.name));
@@ -194,18 +205,23 @@ export function Catalog({ onBack, onPlan }: { onBack: () => void; onPlan: () => 
           <input
             ref={searchRef}
             className="search"
-            placeholder="장비명 입력 후 돋보기 → 웹에서 검색 (예: 엑스페드 메가매트)"
+            placeholder="장비 검색 (예: 메가매트)"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             enterKeyHint="search"
             aria-label="장비 검색"
           />
+{q && (
+            <button type="button" className="search-clear" aria-label="검색어 지우기" onClick={() => (setQ(''), searchRef.current?.focus())}>
+              <Icon name="close" size={16} />
+            </button>
+          )}
           <button type="submit" className="search-go" aria-label="웹에서 검색">
             <Icon name="search" size={18} />
           </button>
         </div>
         <button type="button" className="btn small ghost" onClick={() => openSearch('', undefined)}>
-          <Icon name="link" size={14} /> 홈페이지에서 찾기
+          <Icon name="link" size={14} /> 홈페이지
         </button>
       </form>
       {flash && <div className="flash">{flash}</div>}
@@ -223,7 +239,7 @@ export function Catalog({ onBack, onPlan }: { onBack: () => void; onPlan: () => 
       </nav>
 
       <main className="catalog-body">
-        {searching && <p className="muted">현재 목록에서 "{q}" {list.length}개 · 오른쪽 돋보기를 누르면 웹에서 더 찾아 골라 추가할 수 있어요.</p>}
+        {searching && <p className="muted">전체 장비에서 "{q}" {list.length}개 · 없으면 돋보기를 눌러 웹에서 찾아 추가하세요.</p>}
         {!searching && brand !== '__mine' && list.length === 0 && (
           <div className="empty-brand">
             <p>
@@ -242,9 +258,21 @@ export function Catalog({ onBack, onPlan }: { onBack: () => void; onPlan: () => 
           </div>
         )}
 
+        {cats.length > 1 && (
+          <div className="chips-scroll cat-filter">
+            <button className={`chip ${cat === 'all' ? 'on' : ''}`} onClick={() => setCat('all')}>
+              전체 {list.length}
+            </button>
+            {cats.map((c) => (
+              <button key={c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>
+                {c.label} {list.filter((g) => g.category === c.id).length}
+              </button>
+            ))}
+          </div>
+        )}
         {CATEGORIES.map((c) => {
           const items = list.filter((g) => g.category === c.id);
-          if (items.length === 0) return null;
+          if (items.length === 0 || (cat !== 'all' && cat !== c.id)) return null;
           return (
             <section key={c.id} className="cat-section">
               <h3>

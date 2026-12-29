@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { actions, getState, useStore } from '../store';
 import { dday, fmtTripDates, isPastTrip, copyLayoutToTrip, newTrip } from '../trips';
 import { ask } from '../env';
+import { DateRange } from './DateRange';
 import { Modal } from './Modal';
 
 /** 배치 화면 → 지금 배치를 캠핑 일정에 저장 */
@@ -88,16 +89,7 @@ export function SaveTripModal({ onClose, onOpenTrip }: { onClose: () => void; on
           일정 이름 (선택)
           <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 가을 가족캠핑" />
         </label>
-        <div className="row nowrap">
-          <label style={{ flex: 1 }}>
-            가는 날
-            <input type="date" value={start} onChange={(e) => (setStart(e.target.value), end < e.target.value && setEnd(e.target.value))} />
-          </label>
-          <label style={{ flex: 1 }}>
-            오는 날
-            <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
-          </label>
-        </div>
+        <DateRange start={start} end={end} onChange={(a, b) => (setStart(a), setEnd(b))} />
         <div className="form-actions">
           <button className="btn primary" onClick={createNew} disabled={!start}>
             새 일정 만들고 반영

@@ -1,6 +1,6 @@
 /** 캠핑 일정 ↔ 배치도 연결 도우미 */
 import { CATEGORIES, type Gear, type LayoutSnapshot, type Trip } from './types';
-import { allGear, getState, setState, uid } from './store';
+import { allGear, getState, setState, uid, type AppState } from './store';
 
 /** 현재 배치도를 일정에 넣을 사본으로 만들기 (썼던 장비 목록 포함) */
 export function snapshotLayout(): LayoutSnapshot {
@@ -37,7 +37,7 @@ export function snapshotLayout(): LayoutSnapshot {
 }
 
 /** 일정에 저장된 배치도를 배치 화면으로 꺼내기 */
-export function applyLayout(snap: LayoutSnapshot) {
+export function applyLayout(snap: LayoutSnapshot, extra: Partial<AppState> = {}) {
   setState((s) => {
     const have = new Set(allGear(s).map((g) => g.id));
     const custom = snap.gear.filter((g) => (g.custom || g.shared) && !have.has(g.id)).map((g) => ({ ...g, custom: true, shared: false }));
@@ -47,6 +47,7 @@ export function applyLayout(snap: LayoutSnapshot) {
       sites: snap.sites.length ? snap.sites : s.sites,
       placements: snap.placements,
       campsite: { ...snap.campsite, confirmed: true },
+      ...extra,
     };
   });
 }
@@ -155,8 +156,8 @@ export function startTripEdit(tripId: string) {
   if (!t) return;
   if (s.editingTripId === tripId) return;
   const stash = s.editingTripId ? s.workspaceStash : { sites: s.sites, placements: s.placements, campsite: s.campsite };
-  applyLayout(t.layout ?? emptyLayoutFor(t));
-  setState((x) => ({ ...x, editingTripId: tripId, workspaceStash: stash }));
+  // 한 번에 바꿈: 나눠 바꾸면 그 사이 '같이 편집' 방에 전송이 나감
+  applyLayout(t.layout ?? emptyLayoutFor(t), { editingTripId: tripId, workspaceStash: stash });
 }
 
 /** 수정 중인 배치가 일정에 저장된 것과 다른지 */
@@ -198,4 +199,31 @@ export function copyLayoutToTrip(tripId: string) {
         : t,
     ),
   }));
+}
+
+// ───────── 날짜·복사 도우미 ─────────
+export function addDays(date: string, n: number) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return Number.isNaN(d.getTime()) ? date : d.toISOString().slice(0, 10);
+}
+export function nightsOf(start: string, end: string) {
+  const n = Math.round((Date.parse(end) - Date.parse(start)) / 86400000);
+  return n > 0 ? n : 0;
+}
+
+/** 같은 캠핑장·자리·배치로 새 일정 (날짜는 다음 주로, 사진·메모는 빼고) */
+export function copyTrip(t: Trip): Trip {
+  const n = newTrip();
+  return {
+    ...n,
+    title: t.title,
+    endDate: addDays(n.startDate, nightsOf(t.startDate, t.endDate)),
+    place: t.place,
+    siteNo: t.siteNo,
+    floor: t.floor,
+    siteW: t.siteW,
+    siteH: t.siteH,
+    layout: t.layout,
+  };
 }

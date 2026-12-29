@@ -39,6 +39,8 @@ const P: Record<string, string> = {
   copy: 'M8 8h12v12H8zM4 16V4h12',
   front: 'M8 8h12v12H8z M4 4h10v2M4 4v10h2',
   backw: 'M4 4h12v12H4z M20 8v12H8v-2',
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   pin: 'M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   home: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-5h4v5',

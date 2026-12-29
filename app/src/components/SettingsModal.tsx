@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { MODELS } from '../models';
 import { DEFAULT_SERVER } from '../config';
-import { actions, getState, useStore } from '../store';
+import { ask } from '../env';
+import { actions, useStore, type Settings } from '../store';
 import { Modal } from './Modal';
 import { DataPanel } from './DataPanel';
 import { PublishPanel } from './PublishPanel';
@@ -11,17 +12,56 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const [d, setD] = useState(settings);
   const envServer = (import.meta.env.VITE_API_BASE as string | undefined) || DEFAULT_SERVER;
   const [check, setCheck] = useState<string | null>(null);
-  const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD((x) => ({ ...x, [k]: v }));
+  const [tab, setTab] = useState<'ai' | 'data' | 'share'>('ai');
+  const [saved, setSaved] = useState(false);
+  // 이 화면에서 고치는 칸만 저장 (동기화·공유 스위치는 따로 바로 저장되므로 건드리지 않음)
+  const mine = (x: Settings) => ({
+    aiMode: x.aiMode,
+    apiKey: x.apiKey.trim(),
+    passcode: x.passcode.trim(),
+    searchCode: x.searchCode.trim(),
+    serverUrl: x.serverUrl.trim(),
+    model: x.model,
+  });
+  const dirty = JSON.stringify(mine(d)) !== JSON.stringify(mine(settings));
+  const save = () => {
+    actions.setSettings(mine(d));
+    setSaved(true);
+  };
+  const close = () => {
+    if (dirty && ask('AI·코드에서 고친 내용을 저장할까요?\n(취소를 누르면 저장하지 않고 닫아요)')) actions.setSettings(mine(d));
+    onClose();
+  };
+  const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => (setSaved(false), setD((x) => ({ ...x, [k]: v })));
 
   return (
-    <Modal title="설정" onClose={onClose}>
+    <Modal title="설정" onClose={close}>
+      <div className="seg settings-tabs" role="tablist">
+        {(
+          [
+            ['ai', 'AI·코드'],
+            ['data', '내 데이터'],
+            ['share', '장비 공유'],
+          ] as const
+        ).map(([id, label]) => (
+          <button type="button" role="tab" aria-selected={tab === id} key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+            {label}
+            {id === 'ai' && dirty ? ' •' : ''}
+          </button>
+        ))}
+      </div>
+      {tab === 'data' && (
+        <div className="gear-form">
+          <DataPanel />
+        </div>
+      )}
+      {tab === 'share' && (
+        <div className="gear-form">
+          <PublishPanel />
+        </div>
+      )}
+      {tab === 'ai' && (
       <div className="gear-form">
-        <label>
-          서버 주소 (AI·공동 편집)
-          <input value={d.serverUrl} onChange={(e) => set('serverUrl', e.target.value)} placeholder={envServer || 'https://ricky-camping-server.xxx.workers.dev'} />
-        </label>
-        {envServer && !d.serverUrl && <p className="muted small">기본 서버: {envServer}</p>}
-
         <div className="seg">
           <button type="button" className={d.aiMode === 'server' ? 'on' : ''} onClick={() => set('aiMode', 'server')}>
             서버 경유 (권장)
@@ -104,32 +144,33 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             ))}
           </select>
         </label>
-        <DataPanel />
-        <PublishPanel />
+        <details className="sub-details">
+          <summary>고급: 서버 주소</summary>
+        <label>
+          서버 주소 (AI·공동 편집)
+          <input value={d.serverUrl} onChange={(e) => set('serverUrl', e.target.value)} placeholder={envServer || 'https://ricky-camping-server.xxx.workers.dev'} />
+        </label>
+        {envServer && !d.serverUrl && <p className="muted small">기본 서버: {envServer}</p>}
+        </details>
         <div className="form-actions">
           <button
             type="button"
             className="btn ghost"
             onClick={() => {
-              const cleared = { ...d, apiKey: '', passcode: '', searchCode: '' };
-              setD(cleared);
-              actions.setSettings({ ...cleared, syncCode: getState().settings.syncCode, adminCode: '' });
+              if (!ask('이 기기에 저장된 접속 코드·검색 코드·API 키·관리자 코드를 지울까요?')) return;
+              const cleared = { apiKey: '', passcode: '', searchCode: '' };
+              setD({ ...d, ...cleared });
+              actions.setSettings({ ...cleared, adminCode: '' });
             }}
           >
-            키·코드 삭제
+            키·코드 지우기
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => {
-              actions.setSettings({ ...d, syncCode: getState().settings.syncCode, adminCode: getState().settings.adminCode, serverUrl: d.serverUrl.trim(), apiKey: d.apiKey.trim(), passcode: d.passcode.trim(), searchCode: d.searchCode.trim() });
-              onClose();
-            }}
-          >
-            저장
+          <button type="button" className="btn primary" disabled={!dirty} onClick={save}>
+            {dirty ? '저장' : saved ? '✔ 저장했어요' : '저장됨'}
           </button>
         </div>
       </div>
+      )}
     </Modal>
   );
 }

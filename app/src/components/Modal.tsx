@@ -7,6 +7,13 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => pushBackLayer(() => closeRef.current()), []);
+  useEffect(() => {
+    // 창이 열려 있는 동안 뒤 화면이 같이 스크롤되지 않게
+    document.body.classList.add('modal-open');
+    return () => {
+      if (document.querySelectorAll('.modal-back').length <= 1) document.body.classList.remove('modal-open');
+    };
+  }, []);
   return (
     <div className="modal-back" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>

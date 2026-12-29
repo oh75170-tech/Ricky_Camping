@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { TripMap } from '../components/TripMap';
 import { HomeModal } from '../components/HomeModal';
+import { DateRange } from '../components/DateRange';
+import { NumInput } from '../components/NumInput';
 import { PhotoThumb, PhotoViewer, TripPhotoSlots } from '../components/TripPhotos';
 import { deletePhotos } from '../photos';
 import { setLeaveGuard } from '../nav';
@@ -21,7 +23,7 @@ import {
   type RouteInfo,
   type WeatherResult,
 } from '../geo';
-import { campKey, copyLayoutToTrip, startTripEdit, dday, fmtTripDates, isPastTrip, lookupSiteSize, newTrip, siteKey, todayStr } from '../trips';
+import { campKey, copyLayoutToTrip, copyTrip, startTripEdit, dday, fmtTripDates, isPastTrip, lookupSiteSize, newTrip, siteKey, todayStr } from '../trips';
 
 const floorLabel = (f: SiteFloor | '') => SITE_FLOORS.find((x) => x.id === f)?.label ?? '';
 const catLabel = (c: string) => CATEGORIES.find((x) => x.id === c)?.label ?? c;
@@ -67,6 +69,7 @@ export function Trips({
         initial={open}
         isNew={!!draft && !saved}
         onClose={onCloseTrip}
+        onOpen={onOpen}
         onPlanner={onPlanner}
       />
     );
@@ -152,7 +155,7 @@ export function Trips({
 }
 
 // ───────────────────────── 일정 편집 ─────────────────────────
-function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isNew: boolean; onClose: () => void; onPlanner: () => void }) {
+function TripEditor({ initial, isNew, onClose, onPlanner, onOpen }: { initial: Trip; isNew: boolean; onClose: () => void; onPlanner: () => void; onOpen: (id: string) => void }) {
   const [t, setT] = useState<Trip>(initial);
   const [saved, setSaved] = useState(!isNew);
   const home = useStore((s) => s.home);
@@ -404,8 +407,8 @@ function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isN
         )}
       </header>
       <div className={`save-strip ${dirty ? 'dirty' : ''}`}>
-        {dirty ? '고친 내용이 있어요 · [저장]을 눌러야 남아요' : '저장된 상태'} · 저장 위치: 이 기기
-        {syncOn ? ' + 내 다른 기기(일정 동기화 켜짐)' : ' (설정 → 내 데이터에서 다른 기기 동기화를 켤 수 있어요)'}
+        {dirty ? '고친 내용이 있어요 · [저장]을 눌러야 남아요' : '저장 위치: 이 기기'}
+        {dirty ? '' : syncOn ? ' + 내 다른 기기' : ' (다른 기기 동기화: 설정 → 내 데이터)'}
       </div>
       <div className="catalog-body trips-body trip-edit">
         {/* 날짜 */}
@@ -416,20 +419,7 @@ function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isN
               일정 이름 (선택)
               <input value={t.title} onChange={(e) => update({ title: e.target.value })} placeholder="예: 가을 가족캠핑" />
             </label>
-            <div className="row nowrap">
-              <label style={{ flex: 1 }}>
-                가는 날
-                <input
-                  type="date"
-                  value={t.startDate}
-                  onChange={(e) => update({ startDate: e.target.value, endDate: t.endDate && t.endDate < e.target.value ? e.target.value : t.endDate })}
-                />
-              </label>
-              <label style={{ flex: 1 }}>
-                오는 날
-                <input type="date" value={t.endDate} min={t.startDate} onChange={(e) => update({ endDate: e.target.value })} />
-              </label>
-            </div>
+            <DateRange start={t.startDate} end={t.endDate} onChange={(startDate, endDate) => update({ startDate, endDate })} />
           </div>
         </section>
 
@@ -509,29 +499,9 @@ function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isN
               <label style={{ flex: 1.4 }}>
                 사이트 크기 (m)
                 <div className="row nowrap size-inputs">
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={1}
-                    max={200}
-                    step={0.5}
-                    value={t.siteW ?? ''}
-                    onChange={(e) => setSize({ siteW: e.target.value ? Number(e.target.value) : undefined })}
-                   
-                    placeholder="가로"
-                  />
+                  <NumInput min={0} max={200} value={t.siteW} onChange={(v) => setSize({ siteW: v || undefined })} placeholder="가로" ariaLabel="사이트 가로 (m)" />
                   <span>×</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={1}
-                    max={200}
-                    step={0.5}
-                    value={t.siteH ?? ''}
-                    onChange={(e) => setSize({ siteH: e.target.value ? Number(e.target.value) : undefined })}
-                   
-                    placeholder="세로"
-                  />
+                  <NumInput min={0} max={200} value={t.siteH} onChange={(v) => setSize({ siteH: v || undefined })} placeholder="세로" ariaLabel="사이트 세로 (m)" />
                 </div>
               </label>
             </div>
@@ -738,6 +708,20 @@ function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isN
         </section>
 
         <div className="form-actions">
+          {saved && stored && (
+            <button
+              className="btn ghost"
+              disabled={dirty}
+              title={dirty ? '먼저 저장해주세요' : '같은 캠핑장·자리·배치로 새 일정 만들기'}
+              onClick={() => {
+                const c = copyTrip(stored);
+                actions.saveTrip(c);
+                onOpen(c.id);
+              }}
+            >
+              <Icon name="copy" size={16} /> 복사해서 새 일정
+            </button>
+          )}
           {saved && (
             <button className="btn ghost danger" onClick={remove}>
               <Icon name="trash" size={16} /> 일정 삭제

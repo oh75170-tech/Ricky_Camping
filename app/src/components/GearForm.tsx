@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CATEGORIES, type Category, type Frame, type Gear, type Shape } from '../types';
 import { useStore } from '../store';
+import { NumInput, parseDims } from './NumInput';
 
 /** 장비 저장 버튼 옆 안내: 어디에 저장되는지 */
 export const saveWhere = (share: boolean, sync: boolean) =>
@@ -64,6 +65,22 @@ export function GearForm({
     source: initial?.source,
   });
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  /** "625x405x205"처럼 한 번에 붙여넣으면 세 칸에 나눠 넣기 */
+  const pasteDims = (text: string) => {
+    const v = parseDims(text);
+    if (!v) return false;
+    setD((x) => ({ ...x, l: v[0], w: v[1], h: v[2] ?? x.h }));
+    return true;
+  };
+  // 종류를 바꾸면 그림 모양도 그 종류에 맞게
+  const setCategory = (category: Category) =>
+    setD((x) => ({
+      ...x,
+      category,
+      style: undefined,
+      shape: category === 'tarp' ? 'tarp-hexa' : 'rect',
+      frame: category === 'tarp' ? 'ridge' : 'none',
+    }));
   const isTent = d.category === 'tent';
   const valid = d.name.trim() && d.brand.trim() && d.l > 0 && d.w > 0;
 
@@ -87,7 +104,7 @@ export function GearForm({
         </label>
         <label>
           종류
-          <select value={d.category} onChange={(e) => set('category', e.target.value as Category)}>
+          <select value={d.category} onChange={(e) => setCategory(e.target.value as Category)}>
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
@@ -103,17 +120,20 @@ export function GearForm({
       <div className="grid3">
         <label>
           길이(cm)
-          <input type="number" inputMode="decimal" value={d.l || ''} onChange={(e) => set('l', Number(e.target.value))} />
+          <NumInput min={0} value={d.l || undefined} onChange={(v) => set('l', v ?? 0)} onPaste={pasteDims} />
         </label>
         <label>
           너비(cm)
-          <input type="number" inputMode="decimal" value={d.w || ''} onChange={(e) => set('w', Number(e.target.value))} />
+          <NumInput min={0} value={d.w || undefined} onChange={(v) => set('w', v ?? 0)} onPaste={pasteDims} />
         </label>
         <label>
           높이(cm)
-          <input type="number" inputMode="decimal" value={d.h || ''} onChange={(e) => set('h', Number(e.target.value))} />
+          <NumInput min={0} value={d.h || undefined} onChange={(v) => set('h', v ?? 0)} onPaste={pasteDims} />
         </label>
       </div>
+      <p className="muted small">"625x405x205"처럼 복사한 치수를 길이 칸에 붙여넣으면 세 칸에 나눠 들어가요.</p>
+      <details className="sub-details" open={isTent || d.category === 'tarp' || undefined}>
+        <summary>그림 모양 · 재질 (선택)</summary>
       <label>
         재질
         <input value={d.material ?? ''} onChange={(e) => set('material', e.target.value)} placeholder="예: 폴리에스터 / 알루미늄" />
@@ -153,7 +173,7 @@ export function GearForm({
         {d.category === 'table' && d.style === 'igt' && (
           <label>
             IGT 유닛 수
-            <input type="number" min={1} max={8} value={d.units ?? 3} onChange={(e) => set('units', Number(e.target.value) || 1)} />
+            <NumInput min={1} max={8} value={d.units ?? 3} onChange={(v) => v && set('units', Math.round(v))} />
           </label>
         )}
         {(isTent || d.category === 'tarp') && (
@@ -169,6 +189,7 @@ export function GearForm({
           </label>
         )}
       </div>
+      </details>
       {isTent && (
         <details className="sub-details" open={!!d.inner || !!d.ground}>
           <summary>이너텐트 / 그라운드시트 (선택)</summary>
@@ -176,27 +197,15 @@ export function GearForm({
             <div key={k} className="grid3">
               <label>
                 {k === 'inner' ? '이너' : '그라운드'} 길이
-                <input
-                  type="number"
-                  value={d[k]?.l || ''}
-                  onChange={(e) => set(k, { l: Number(e.target.value), w: d[k]?.w ?? 0, offset: d[k]?.offset ?? 0 })}
-                />
+                <NumInput min={0} value={d[k]?.l || undefined} onChange={(v) => set(k, { l: v ?? 0, w: d[k]?.w ?? 0, offset: d[k]?.offset ?? 0 })} />
               </label>
               <label>
                 너비
-                <input
-                  type="number"
-                  value={d[k]?.w || ''}
-                  onChange={(e) => set(k, { l: d[k]?.l ?? 0, w: Number(e.target.value), offset: d[k]?.offset ?? 0 })}
-                />
+                <NumInput min={0} value={d[k]?.w || undefined} onChange={(v) => set(k, { l: d[k]?.l ?? 0, w: v ?? 0, offset: d[k]?.offset ?? 0 })} />
               </label>
               <label>
                 중심 오프셋
-                <input
-                  type="number"
-                  value={d[k]?.offset ?? 0}
-                  onChange={(e) => set(k, { l: d[k]?.l ?? 0, w: d[k]?.w ?? 0, offset: Number(e.target.value) })}
-                />
+                <NumInput value={d[k]?.offset ?? 0} onChange={(v) => set(k, { l: d[k]?.l ?? 0, w: d[k]?.w ?? 0, offset: v ?? 0 })} />
               </label>
             </div>
           ))}
