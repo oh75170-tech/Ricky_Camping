@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { addPhoto, usePhoto } from '../photos';
 import { Icon } from './Icon';
 import { ask } from '../env';
+import { pushBackLayer } from '../nav';
 
 export const MAX_PHOTOS = 4;
 
@@ -44,6 +45,9 @@ export function PhotoViewer({ ids, start, onClose, onDelete }: { ids: string[]; 
   useEffect(() => {
     if (!ids.length) onClose();
   }, [ids.length]);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => pushBackLayer(() => closeRef.current()), []);
   if (!id) return null;
 
   return (

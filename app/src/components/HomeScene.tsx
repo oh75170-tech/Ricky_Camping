@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import base from '../assets/home/base.webp';
 import cloud1 from '../assets/home/cloud1.webp';
 import cloud2 from '../assets/home/cloud2.webp';
@@ -29,8 +30,18 @@ const STEAM = [
 
 /** 첫 화면 그림: 구름이 흐르고, 랜턴이 흔들리며 반짝이고, 커피 김이 오르고, 눈을 깜빡이는 짧은 반복 애니메이션 */
 export function HomeScene() {
+  // 화면에 안 보일 때는 움직임을 멈춰 배터리 아끼기
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.05 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className="scene" role="img" aria-label="텐트 앞에서 커피를 마시는 캠핑 커플 일러스트 (움직이는 그림)">
+    <div ref={ref} className={`scene ${visible ? '' : 'paused'}`} role="img" aria-label="텐트 앞에서 커피를 마시는 캠핑 커플 일러스트 (움직이는 그림)">
       <img className="scene-base" src={base} alt="" width={800} height={800} />
       <img className="scene-cloud c1" src={cloud1} alt="" style={box(288, 132, 172, 106)} />
       <img className="scene-cloud c2" src={cloud2} alt="" style={box(596, 155, 156, 93)} />

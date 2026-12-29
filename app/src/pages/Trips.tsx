@@ -160,13 +160,21 @@ function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isN
   const [showHome, setShowHome] = useState(false);
 
   // 고친 내용은 [저장]을 눌러야 이 기기에 저장됨 (자동 저장 없음)
-  const update = (patch: Partial<Trip>) => setT((x) => ({ ...x, ...patch }));
+  const touched = useRef(false); // 이 화면에서 직접 고쳤는지
+  const update = (patch: Partial<Trip>) => {
+    touched.current = true;
+    setT((x) => ({ ...x, ...patch }));
+  };
   const setPlace = (p: Partial<Place>) => update({ place: { ...t.place, ...p } });
   const stored = useStore((s) => s.trips.find((x) => x.id === initial.id));
   const syncOn = useStore((s) => !!s.settings.syncCode && s.settings.syncTrips);
   const removedPhotos = useRef<string[]>([]);
   const strip = (x: Trip | undefined) => (x ? JSON.stringify({ ...x, layout: undefined, updatedAt: undefined }) : '');
   const dirty = saved ? strip(t) !== strip(stored) : !!(t.place.name || t.title || t.photos?.length || t.memo);
+  // 보는 중에 다른 기기에서 같은 일정이 바뀌어 들어오면, 아직 안 고쳤을 때는 새 내용으로 바꿔 보여줌
+  useEffect(() => {
+    if (saved && stored && !touched.current && strip(stored) !== strip(t)) setT(stored);
+  }, [stored]);
   const [justSaved, setJustSaved] = useState(false);
   const [leave, setLeave] = useState(false);
 
@@ -175,6 +183,7 @@ function TripEditor({ initial, isNew, onClose, onPlanner }: { initial: Trip; isN
     actions.saveTrip({ ...t, layout: getState().trips.find((x) => x.id === t.id)?.layout ?? t.layout });
     if (removedPhotos.current.length) deletePhotos(removedPhotos.current);
     removedPhotos.current = [];
+    touched.current = false;
     setSaved(true);
     remember();
     setJustSaved(true);

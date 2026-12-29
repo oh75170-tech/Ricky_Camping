@@ -56,7 +56,9 @@ function merge(a: TripDoc, b: TripDoc): TripDoc {
   const trips = [...byId.values()].filter((t) => !(deleted[t.id] && deleted[t.id] >= ts(t)));
   const siteMemory: AppState['siteMemory'] = { ...(b.siteMemory ?? {}) };
   for (const [k, v] of Object.entries(a.siteMemory ?? {})) siteMemory[k] = { ...(siteMemory[k] ?? {}), ...v };
-  return { trips, deletedTrips: deleted, home: a.home ?? b.home ?? null, siteMemory };
+  // 집 위치: 둘 다 있으면 나중에 정한 쪽
+  const home = a.home && b.home ? ((b.home.at ?? 0) > (a.home.at ?? 0) ? b.home : a.home) : (a.home ?? b.home ?? null);
+  return { trips, deletedTrips: deleted, home, siteMemory };
 }
 
 const key = (d: TripDoc) =>
